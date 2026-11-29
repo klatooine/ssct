@@ -35,6 +35,10 @@
   p code, li code { background: var(--code); padding: .1em .35em; border-radius: .3em; font-size: .9em; }
   a { color: var(--accent); }
   ul { padding-left: 1.2rem; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; margin: 0 auto; max-width: 42rem; }
+  .shots figure { margin: 0; text-align: center; }
+  .shots img { width: 100%; height: auto; border-radius: .9rem; border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0,0,0,.18); }
+  .shots figcaption { color: var(--muted); font-size: .9rem; margin-top: .5rem; }
   footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 </style>
 </head>
@@ -55,6 +59,11 @@
   <div class="buttons">
     <a class="btn primary" href="https://github.com/klatooine/ssct">View on GitHub</a>
     <a class="btn" href="#install">Install</a>
+  </div>
+
+  <div class="shots">
+    <figure><img src="screenshots/ssct-light.png" width="390" height="870" alt="ssct window in light mode: battery at 80%, ChatMix dial position, Bass EQ preset selected, sidetone and auto power-off settings, automation toggles"><figcaption>Light</figcaption></figure>
+    <figure><img src="screenshots/ssct-dark.png" width="390" height="870" alt="The same ssct window in dark mode"><figcaption>Dark</figcaption></figure>
   </div>
 
   <h2>Features</h2>

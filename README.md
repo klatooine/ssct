@@ -7,6 +7,11 @@ software does that your desktop doesn't. Built with Rust, GTK4 and libadwaita. D
 Arctis Nova 7 with CachyOS + Hyprland; other headsets supported by
 [HeadsetControl](https://github.com/Sapd/HeadsetControl) should work for the features they expose.
 
+<p align="center">
+  <img src="site/screenshots/ssct-light.png" width="300" alt="ssct in light mode">
+  <img src="site/screenshots/ssct-dark.png" width="300" alt="ssct in dark mode">
+</p>
+
 - **Output autoswitch.** Turn the headset on and it becomes the default sound output; turn it off
   and your previous output comes back. (The USB dongle keeps its sound card alive while the
   headset is off, so PipeWire alone can't see this.)
