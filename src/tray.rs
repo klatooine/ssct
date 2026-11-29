@@ -39,8 +39,8 @@ impl Tray {
                 }
                 t
             }
-            Some(s) if s.connected => format!("{} · off", s.name),
-            _ => "No headset found".into(),
+            Some(s) if s.connected => crate::i18n::trf("{name} · off", &[("name", &s.name)]),
+            _ => crate::i18n::tr("No headset found").into(),
         }
     }
 
@@ -81,7 +81,7 @@ impl ksni::Tray for Tray {
             StandardItem { label: self.summary(), enabled: false, ..Default::default() }.into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Open ssct".into(),
+                label: crate::i18n::tr("Open ssct").into(),
                 icon_name: "preferences-system".into(),
                 activate: Box::new(|t: &mut Self| {
                     let _ = t.ui.send_blocking(UiMsg::Show);
@@ -110,7 +110,7 @@ impl ksni::Tray for Tray {
             items.push(MenuItem::Separator);
             items.push(
                 CheckmarkItem {
-                    label: "Switch output on power-on".into(),
+                    label: crate::i18n::tr("Switch output on power-on").into(),
                     checked: s.config.autoswitch,
                     activate: Box::new(|t: &mut Self| t.edit(|c| c.autoswitch = !c.autoswitch)),
                     ..Default::default()
@@ -119,7 +119,7 @@ impl ksni::Tray for Tray {
             );
             items.push(
                 CheckmarkItem {
-                    label: "ChatMix balance".into(),
+                    label: crate::i18n::tr("ChatMix balance").into(),
                     checked: s.config.chatmix,
                     activate: Box::new(|t: &mut Self| t.edit(|c| c.chatmix = !c.chatmix)),
                     ..Default::default()
@@ -131,7 +131,7 @@ impl ksni::Tray for Tray {
         items.push(MenuItem::Separator);
         items.push(
             StandardItem {
-                label: "Quit".into(),
+                label: crate::i18n::tr("Quit").into(),
                 icon_name: "application-exit".into(),
                 activate: Box::new(|t: &mut Self| {
                     let _ = t.ui.send_blocking(UiMsg::Quit);

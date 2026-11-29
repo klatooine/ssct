@@ -1,0 +1,42 @@
+# Spanish. Keys are the English strings in the source; `cargo test` checks this file is complete.
+
+# Status
+"Headset" = "Auriculares"
+"Looking for headset…" = "Buscando auriculares…"
+"Not connected" = "No conectados"
+"Powered off" = "Apagados"
+"Connected" = "Conectados"
+"Connected · charging" = "Conectados · cargando"
+"Chat" = "Chat"
+"Game" = "Juego"
+"`headsetcontrol` is not installed" = "`headsetcontrol` no está instalado"
+"No SteelSeries headset found. Is the USB dongle plugged in?" = "No se han encontrado auriculares SteelSeries. ¿Está conectado el receptor USB?"
+
+# Equalizer
+"Equalizer" = "Ecualizador"
+"Preset stored on the headset" = "Preajuste guardado en los auriculares"
+
+# Headset settings
+"Sidetone" = "Retorno de voz"
+"Hear your own voice while talking" = "Escucha tu propia voz al hablar"
+"Auto power-off" = "Apagado automático"
+"Turn the headset off after being idle" = "Apaga los auriculares tras un rato sin uso"
+"Never" = "Nunca"
+"{n} minutes" = "{n} minutos"
+
+# Automation
+"Automation" = "Automatización"
+"Switch output on power-on" = "Cambiar la salida al encender"
+"Make the headset the default sound output" = "Usa los auriculares como salida de sonido predeterminada"
+"Switch back on power-off" = "Volver a la salida anterior al apagar"
+"Return to the previous output" = "Recupera la salida de sonido anterior"
+"ChatMix balance" = "Equilibrio ChatMix"
+"Dial turns chat apps up and everything else down" = "La rueda sube las apps de chat y baja todo lo demás"
+"Invert ChatMix dial" = "Invertir la rueda ChatMix"
+"Chat apps (comma separated)" = "Apps de chat (separadas por comas)"
+
+# Tray
+"{name} · off" = "{name} · apagados"
+"No headset found" = "No se han encontrado auriculares"
+"Open ssct" = "Abrir ssct"
+"Quit" = "Salir"

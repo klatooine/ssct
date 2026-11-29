@@ -99,6 +99,14 @@ sink_match = "SteelSeries"  # substring of the PipeWire sink name
 
 Logs: `RUST_LOG=ssct=debug ssct`.
 
+## Languages
+
+ssct follows your system language and falls back to English. It ships English and Spanish. To try
+another language: `LANGUAGE=es ssct`.
+
+To add a translation, copy `i18n/es.toml` to `i18n/<code>.toml`, translate the right-hand side, and add
+the file to `CATALOGS` in `src/i18n.rs`. `cargo test` fails if a translation is missing a string.
+
 ## Limitations
 
 - Needs `headsetcontrol` for the HID side, so supported features follow what it knows.

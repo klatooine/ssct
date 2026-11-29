@@ -1,6 +1,7 @@
 mod audio;
 mod config;
 mod headset;
+mod i18n;
 mod tray;
 mod ui;
 mod worker;

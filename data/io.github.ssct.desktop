@@ -2,10 +2,13 @@
 Type=Application
 Name=ssct
 GenericName=Headset Control
+GenericName[es]=Control de auriculares
 Comment=SteelSeries headset companion: autoswitch, ChatMix, battery, EQ, sidetone
+Comment[es]=Compañero para auriculares SteelSeries: cambio de salida, ChatMix, batería, ecualizador y retorno de voz
 Exec=ssct
 Icon=io.github.ssct
 Terminal=false
 Categories=Settings;HardwareSettings;
 Keywords=SteelSeries;Arctis;headset;ChatMix;equalizer;battery;
+Keywords[es]=SteelSeries;Arctis;auriculares;ChatMix;ecualizador;batería;
 StartupNotify=false

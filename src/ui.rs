@@ -12,6 +12,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::{
+    i18n::{tr, trf},
     UiMsg,
     config::Config,
     tray::capitalize,
@@ -99,8 +100,8 @@ impl Ui {
         let guard = Rc::new(Cell::new(false));
 
         // ── Headset status ────────────────────────────────────────────────
-        let name = gtk::Label::builder().label("Headset").halign(gtk::Align::Start).css_classes(["title-2"]).build();
-        let status = gtk::Label::builder().label("Looking for headset…").halign(gtk::Align::Start).css_classes(["dim-label"]).build();
+        let name = gtk::Label::builder().label(tr("Headset")).halign(gtk::Align::Start).css_classes(["title-2"]).build();
+        let status = gtk::Label::builder().label(tr("Looking for headset…")).halign(gtk::Align::Start).css_classes(["dim-label"]).build();
         let battery_bar = gtk::LevelBar::builder().min_value(0.0).max_value(1.0).hexpand(true).valign(gtk::Align::Center).build();
         let battery_label = gtk::Label::builder().label("–").css_classes(["title-3", "numeric"]).width_chars(5).xalign(1.0).build();
         let battery_row = gtk::Box::builder().spacing(12).build();
@@ -111,9 +112,9 @@ impl Ui {
         chatmix.set_draw_value(false);
         chatmix.set_can_target(false);
         chatmix.set_focusable(false);
-        chatmix.add_mark(0.0, gtk::PositionType::Bottom, Some("Chat"));
+        chatmix.add_mark(0.0, gtk::PositionType::Bottom, Some(tr("Chat")));
         chatmix.add_mark(64.0, gtk::PositionType::Bottom, None);
-        chatmix.add_mark(128.0, gtk::PositionType::Bottom, Some("Game"));
+        chatmix.add_mark(128.0, gtk::PositionType::Bottom, Some(tr("Game")));
         chatmix.set_value(64.0);
         let chatmix_title = gtk::Label::builder().label("ChatMix").halign(gtk::Align::Start).css_classes(["heading"]).build();
 
@@ -157,7 +158,7 @@ impl Ui {
                 let _ = cr.fill();
             });
         }
-        let eq_group = adw::PreferencesGroup::builder().title("Equalizer").description("Preset stored on the headset").build();
+        let eq_group = adw::PreferencesGroup::builder().title(tr("Equalizer")).description(tr("Preset stored on the headset")).build();
         eq_group.add(&eq_plot);
 
         // ── Microphone ────────────────────────────────────────────────────
@@ -165,22 +166,22 @@ impl Ui {
         sidetone.set_draw_value(false);
         sidetone.set_width_request(220);
         sidetone.set_valign(gtk::Align::Center);
-        let sidetone_row = adw::ActionRow::builder().title("Sidetone").subtitle("Hear your own voice while talking").build();
+        let sidetone_row = adw::ActionRow::builder().title(tr("Sidetone")).subtitle(tr("Hear your own voice while talking")).build();
         sidetone_row.add_suffix(&sidetone);
-        let auto_off = adw::ComboRow::builder().title("Auto power-off").subtitle("Turn the headset off after being idle").build();
-        let labels: Vec<String> = AUTO_OFF.iter().map(|m| if *m == 0 { "Never".to_string() } else { format!("{m} minutes") }).collect();
+        let auto_off = adw::ComboRow::builder().title(tr("Auto power-off")).subtitle(tr("Turn the headset off after being idle")).build();
+        let labels: Vec<String> = AUTO_OFF.iter().map(|m| if *m == 0 { tr("Never").to_string() } else { trf("{n} minutes", &[("n", m)]) }).collect();
         auto_off.set_model(Some(&gtk::StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>())));
-        let device_group = adw::PreferencesGroup::builder().title("Headset").build();
+        let device_group = adw::PreferencesGroup::builder().title(tr("Headset")).build();
         device_group.add(&sidetone_row);
         device_group.add(&auto_off);
 
         // ── Automation ────────────────────────────────────────────────────
-        let autoswitch = adw::SwitchRow::builder().title("Switch output on power-on").subtitle("Make the headset the default sound output").build();
-        let restore = adw::SwitchRow::builder().title("Switch back on power-off").subtitle("Return to the previous output").build();
-        let mix_on = adw::SwitchRow::builder().title("ChatMix balance").subtitle("Dial turns chat apps up and everything else down").build();
-        let mix_invert = adw::SwitchRow::builder().title("Invert ChatMix dial").build();
-        let chat_apps = adw::EntryRow::builder().title("Chat apps (comma separated)").show_apply_button(true).build();
-        let auto_group = adw::PreferencesGroup::builder().title("Automation").build();
+        let autoswitch = adw::SwitchRow::builder().title(tr("Switch output on power-on")).subtitle(tr("Make the headset the default sound output")).build();
+        let restore = adw::SwitchRow::builder().title(tr("Switch back on power-off")).subtitle(tr("Return to the previous output")).build();
+        let mix_on = adw::SwitchRow::builder().title(tr("ChatMix balance")).subtitle(tr("Dial turns chat apps up and everything else down")).build();
+        let mix_invert = adw::SwitchRow::builder().title(tr("Invert ChatMix dial")).build();
+        let chat_apps = adw::EntryRow::builder().title(tr("Chat apps (comma separated)")).show_apply_button(true).build();
+        let auto_group = adw::PreferencesGroup::builder().title(tr("Automation")).build();
         for r in [&autoswitch, &restore, &mix_on, &mix_invert] {
             auto_group.add(r);
         }
@@ -325,25 +326,25 @@ impl Ui {
 
         // Banner
         if s.tool_missing {
-            self.banner.set_title("`headsetcontrol` is not installed");
+            self.banner.set_title(tr("`headsetcontrol` is not installed"));
             self.banner.set_revealed(true);
         } else if !s.connected {
-            self.banner.set_title("No SteelSeries headset found. Is the USB dongle plugged in?");
+            self.banner.set_title(tr("No SteelSeries headset found. Is the USB dongle plugged in?"));
             self.banner.set_revealed(true);
         } else {
             self.banner.set_revealed(false);
         }
 
         // Status
-        self.name.set_label(if s.name.is_empty() { "Headset" } else { &s.name });
+        self.name.set_label(if s.name.is_empty() { tr("Headset") } else { &s.name });
         self.status.set_label(if !s.connected {
-            "Not connected"
+            tr("Not connected")
         } else if !s.online {
-            "Powered off"
+            tr("Powered off")
         } else if s.charging {
-            "Connected · charging"
+            tr("Connected · charging")
         } else {
-            "Connected"
+            tr("Connected")
         });
         match s.battery {
             Some(b) => {
