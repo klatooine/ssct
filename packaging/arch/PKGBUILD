@@ -1,0 +1,30 @@
+# Maintainer: klatooine
+pkgname=ssct-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='SteelSeries headset companion: output autoswitch, ChatMix, battery, EQ presets, sidetone'
+arch=(x86_64 aarch64)
+url='https://github.com/klatooine/ssct'
+license=(MIT)
+depends=(gtk4 libadwaita libpulse headsetcontrol)
+makedepends=(cargo git)
+optdepends=('pipewire-pulse: audio routing (default on most distros)')
+provides=(ssct)
+conflicts=(ssct)
+source=("git+$url.git")
+sha256sums=(SKIP)
+
+pkgver() {
+  cd ssct
+  printf '%s.r%s.%s' "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd ssct
+  cargo build --release --locked
+}
+
+package() {
+  cd ssct
+  make install DESTDIR="$pkgdir" PREFIX=/usr
+}

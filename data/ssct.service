@@ -1,0 +1,11 @@
+[Unit]
+Description=ssct, SteelSeries headset companion
+PartOf=graphical-session.target
+After=graphical-session.target pipewire-pulse.service
+
+[Service]
+ExecStart=@BINDIR@/ssct --background
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

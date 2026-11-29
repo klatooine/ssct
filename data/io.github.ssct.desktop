@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ssct
+GenericName=Headset Control
+Comment=SteelSeries headset companion: autoswitch, ChatMix, battery, EQ, sidetone
+Exec=ssct
+Icon=io.github.ssct
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=SteelSeries;Arctis;headset;ChatMix;equalizer;battery;
+StartupNotify=false

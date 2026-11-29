@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssct · SteelSeries headset companion for Linux</title>
+<meta name="description" content="Output autoswitch, ChatMix, battery, EQ presets, sidetone and auto-off for SteelSeries wireless headsets on Linux. Native GTK4 + libadwaita, written in Rust.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #fafafb; --fg: #1f232d; --muted: #5b6272; --card: #ffffff; --line: #e3e6ec;
+    --accent: #e0650c; --code: #f1f3f6;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181e; --fg: #e8ecf4; --muted: #9aa2b2; --card: #1f232d; --line: #2e3340; --accent: #ff8a33; --code: #262a35; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Cantarell, sans-serif; }
+  main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  header { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 2rem; }
+  header img { width: 88px; height: 88px; flex: none; }
+  h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
+  .tag { margin: .25rem 0 0; color: var(--muted); font-size: 1.1rem; }
+  .buttons { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.5rem 0 2.5rem; }
+  .btn { display: inline-block; padding: .6rem 1.1rem; border-radius: .6rem; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--fg); background: var(--card); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  h2 { font-size: 1.35rem; margin: 2.5rem 0 .75rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .9rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: 1rem 1.1rem; }
+  .card h3 { margin: 0 0 .3rem; font-size: 1rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: .6rem; padding: .9rem 1rem; overflow-x: auto; font-size: .9rem; line-height: 1.5; }
+  code { font-family: ui-monospace, "JetBrains Mono", "Fira Code", monospace; }
+  p code, li code { background: var(--code); padding: .1em .35em; border-radius: .3em; font-size: .9em; }
+  a { color: var(--accent); }
+  ul { padding-left: 1.2rem; }
+  footer { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.svg" alt="">
+    <div>
+      <h1>ssct</h1>
+      <p class="tag">A small, native companion for SteelSeries wireless headsets on Linux.</p>
+    </div>
+  </header>
+
+  <p>The things the Windows software does that your desktop doesn't: switch audio output when the headset
+  turns on, make the ChatMix dial work, and show battery, EQ, sidetone and auto-off in one place. Built with
+  Rust, GTK4 and libadwaita, on top of <a href="https://github.com/Sapd/HeadsetControl">HeadsetControl</a>.</p>
+
+  <div class="buttons">
+    <a class="btn primary" href="https://github.com/klatooine/ssct">View on GitHub</a>
+    <a class="btn" href="#install">Install</a>
+  </div>
+
+  <h2>Features</h2>
+  <div class="grid">
+    <div class="card"><h3>Output autoswitch</h3><p>Turn the headset on and it becomes the default output. Turn it off and your previous output comes back.</p></div>
+    <div class="card"><h3>ChatMix</h3><p>The dial balances chat apps (Discord, Mumble, ...) against everything else.</p></div>
+    <div class="card"><h3>Status</h3><p>Battery level, charging state, live ChatMix position and power state.</p></div>
+    <div class="card"><h3>Equalizer presets</h3><p>Pick the headset's built-in presets, with a preview of the curve.</p></div>
+    <div class="card"><h3>Sidetone and auto-off</h3><p>Set once, re-applied every time the headset powers on.</p></div>
+    <div class="card"><h3>Tray icon</h3><p>Quick toggles from the tray. Close the window and it keeps running.</p></div>
+  </div>
+
+  <h2 id="install">Install</h2>
+  <p>The install script installs the build and runtime dependencies with your package manager
+  (pacman, apt, dnf or zypper; it asks before using sudo), builds ssct and installs it to <code>~/.local</code>.</p>
+  <pre><code>git clone https://github.com/klatooine/ssct
+cd ssct
+./install.sh</code></pre>
+  <p>On Arch you can also build a package: <code>cd packaging/arch &amp;&amp; makepkg -si</code>.</p>
+  <p>Needs Rust 1.92+, GTK 4.10+, libadwaita 1.6+, <code>pactl</code> and HeadsetControl 3.0+. Where the distro's
+  Rust is too old the script installs one with rustup, and where HeadsetControl isn't packaged it builds it
+  from source. Tested on Arch, Debian 13, Fedora and openSUSE Tumbleweed. Ubuntu 24.04 ships libadwaita 1.5,
+  so use 24.10 or newer there.</p>
+
+  <h2>Run</h2>
+  <pre><code>ssct                    # window + tray
+ssct --background       # tray only
+ssct daemon             # headless: autoswitch + ChatMix only
+ssct status [--json]    # print battery / ChatMix and exit</code></pre>
+  <p>Autostart on Hyprland with <code>exec-once = ssct --background</code>, or with systemd:
+  <code>systemctl --user enable --now ssct.service</code>.</p>
+
+  <h2>Supported headsets</h2>
+  <p>Developed on the Arctis Nova 7. Other headsets supported by HeadsetControl should work for the features they expose.</p>
+
+  <footer>MIT licensed · <a href="https://github.com/klatooine/ssct">Source on GitHub</a></footer>
+</main>
+</body>
+</html>

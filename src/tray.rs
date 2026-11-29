@@ -1,0 +1,150 @@
+//! StatusNotifierItem tray icon (works with waybar, KDE, GNOME + AppIndicator, ...).
+
+use std::sync::mpsc::Sender;
+
+use ksni::{
+    MenuItem, ToolTip,
+    blocking::{Handle, TrayMethods},
+    menu::{CheckmarkItem, RadioGroup, RadioItem, StandardItem},
+};
+
+use crate::{UiMsg, worker::{Command, State}};
+
+pub struct Tray {
+    pub state: Option<State>,
+    cmd: Sender<Command>,
+    ui: async_channel::Sender<UiMsg>,
+}
+
+pub fn spawn(cmd: Sender<Command>, ui: async_channel::Sender<UiMsg>) -> Option<Handle<Tray>> {
+    match (Tray { state: None, cmd, ui }).spawn() {
+        Ok(h) => Some(h),
+        Err(e) => {
+            tracing::warn!("tray unavailable: {e}");
+            None
+        }
+    }
+}
+
+impl Tray {
+    fn summary(&self) -> String {
+        match &self.state {
+            Some(s) if s.online => {
+                let mut t = s.name.clone();
+                if let Some(b) = s.battery {
+                    t.push_str(&format!(" · {b}%"));
+                    if s.charging {
+                        t.push_str(" ⚡");
+                    }
+                }
+                t
+            }
+            Some(s) if s.connected => format!("{} · off", s.name),
+            _ => "No headset found".into(),
+        }
+    }
+
+    fn edit(&self, f: impl FnOnce(&mut crate::config::Config) + Send + 'static) {
+        let _ = self.cmd.send(Command::Edit(Box::new(f)));
+    }
+}
+
+impl ksni::Tray for Tray {
+    const MENU_ON_ACTIVATE: bool = false;
+
+    fn id(&self) -> String {
+        "ssct".into()
+    }
+
+    fn title(&self) -> String {
+        "ssct".into()
+    }
+
+    fn icon_name(&self) -> String {
+        match &self.state {
+            Some(s) if s.online => "audio-headset",
+            _ => "audio-headset-symbolic",
+        }
+        .into()
+    }
+
+    fn tool_tip(&self) -> ToolTip {
+        ToolTip { title: self.summary(), description: String::new(), icon_name: String::new(), icon_pixmap: vec![] }
+    }
+
+    fn activate(&mut self, _x: i32, _y: i32) {
+        let _ = self.ui.send_blocking(UiMsg::Show);
+    }
+
+    fn menu(&self) -> Vec<MenuItem<Self>> {
+        let mut items: Vec<MenuItem<Self>> = vec![
+            StandardItem { label: self.summary(), enabled: false, ..Default::default() }.into(),
+            MenuItem::Separator,
+            StandardItem {
+                label: "Open ssct".into(),
+                icon_name: "preferences-system".into(),
+                activate: Box::new(|t: &mut Self| {
+                    let _ = t.ui.send_blocking(UiMsg::Show);
+                }),
+                ..Default::default()
+            }
+            .into(),
+        ];
+
+        if let Some(s) = &self.state {
+            if !s.presets.is_empty() {
+                items.push(MenuItem::Separator);
+                items.push(
+                    RadioGroup {
+                        selected: s.config.eq_preset.map(usize::from).unwrap_or(usize::MAX),
+                        select: Box::new(|t: &mut Self, i| t.edit(move |c| c.eq_preset = Some(i as u8))),
+                        options: s
+                            .presets
+                            .iter()
+                            .map(|p| RadioItem { label: format!("EQ: {}", capitalize(&p.name)), ..Default::default() })
+                            .collect(),
+                    }
+                    .into(),
+                );
+            }
+            items.push(MenuItem::Separator);
+            items.push(
+                CheckmarkItem {
+                    label: "Switch output on power-on".into(),
+                    checked: s.config.autoswitch,
+                    activate: Box::new(|t: &mut Self| t.edit(|c| c.autoswitch = !c.autoswitch)),
+                    ..Default::default()
+                }
+                .into(),
+            );
+            items.push(
+                CheckmarkItem {
+                    label: "ChatMix balance".into(),
+                    checked: s.config.chatmix,
+                    activate: Box::new(|t: &mut Self| t.edit(|c| c.chatmix = !c.chatmix)),
+                    ..Default::default()
+                }
+                .into(),
+            );
+        }
+
+        items.push(MenuItem::Separator);
+        items.push(
+            StandardItem {
+                label: "Quit".into(),
+                icon_name: "application-exit".into(),
+                activate: Box::new(|t: &mut Self| {
+                    let _ = t.ui.send_blocking(UiMsg::Quit);
+                }),
+                ..Default::default()
+            }
+            .into(),
+        );
+        items
+    }
+}
+
+pub fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
