@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Install ssct's dependencies, build it, and install it for the current user.
 #
-#   ./install.sh              install deps (asks before using sudo), build, install to ~/.local
-#   ./install.sh --yes        don't ask
-#   ./install.sh --no-deps    skip the package manager, only check and build
-#   ./install.sh --deps-only  install dependencies and stop
+#   ./install.sh               install deps (asks before using sudo), build, install to ~/.local,
+#                              and enable the ssct systemd user service so it starts at login
+#   ./install.sh --yes         don't ask
+#   ./install.sh --no-deps     skip the package manager, only check and build
+#   ./install.sh --deps-only   install dependencies and stop
+#   ./install.sh --no-service  install, but don't enable or start the service
+#   ./install.sh --uninstall   stop and disable the service, then remove ssct
 #   PREFIX=/opt/ssct ./install.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,13 +19,15 @@ MIN_ADW=1.6
 MIN_HSC=3.0            # first headsetcontrol with `-o json`
 HSC_TAG=4.3.0          # built from source where the distro has no package
 
-yes=0 deps=1 build=1
+yes=0 deps=1 build=1 service=1 uninstall=0
 for arg in "$@"; do
   case "$arg" in
     -y|--yes) yes=1 ;;
     --no-deps) deps=0 ;;
     --deps-only) build=0 ;;
-    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-service) service=0 ;;
+    --uninstall) uninstall=1 ;;
+    -h|--help) sed -n '2,/^[^#]/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -35,6 +40,33 @@ have() { command -v "$1" >/dev/null 2>&1; }
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }
 
 if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
+
+# systemd only looks for user units in ~/.local/share/systemd/user (not ~/.local/lib).
+if [ "$PREFIX" = "$HOME/.local" ]; then UNITDIR="$PREFIX/share/systemd/user"; else UNITDIR="$PREFIX/lib/systemd/user"; fi
+
+# True if there's a systemd user manager we can talk to (not the case as root in a container, over plain ssh, ...).
+user_systemd() { have systemctl && systemctl --user show-environment >/dev/null 2>&1; }
+
+refresh_caches() {
+  for c in gtk4-update-icon-cache gtk-update-icon-cache; do
+    have "$c" && { "$c" -qtf "$PREFIX/share/icons/hicolor" 2>/dev/null || true; break; }
+  done
+  if have update-desktop-database; then update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true; fi
+}
+
+# ---------------------------------------------------------------- uninstall
+if [ "$uninstall" -eq 1 ]; then
+  if user_systemd; then
+    say "Stopping and disabling ssct.service"
+    systemctl --user disable --now ssct.service 2>/dev/null || true
+  fi
+  say "Removing ssct from $PREFIX"
+  make uninstall PREFIX="$PREFIX" UNITDIR="$UNITDIR"
+  if user_systemd; then systemctl --user daemon-reload || true; fi
+  refresh_caches
+  say "ssct is uninstalled. Your settings are still in ~/.config/ssct; delete that folder to remove them."
+  exit 0
+fi
 
 rust_ok() {
   have cargo && have rustc || return 1
@@ -179,26 +211,49 @@ check_deps() {
 check_deps
 [ "$build" -eq 1 ] || { say "Dependencies are ready."; exit 0; }
 
-# ---------------------------------------------------------------- build + install
-# systemd only looks for user units in ~/.local/share/systemd/user (not ~/.local/lib).
-if [ "$PREFIX" = "$HOME/.local" ]; then UNITDIR="$PREFIX/share/systemd/user"; else UNITDIR="$PREFIX/lib/systemd/user"; fi
+# ---------------------------------------------------------------- service
+# Enable the systemd user unit so ssct (tray, autoswitch, ChatMix) starts with the graphical session.
+enable_service() {
+  if ! user_systemd; then
+    warn "no systemd user session here, so ssct.service was not enabled."
+    warn "  Start ssct from your session instead (Hyprland: exec-once = ssct --background)."
+    return 0
+  fi
+  systemctl --user daemon-reload
+  say "Enabling ssct.service"
+  # A unit outside systemd's search path (custom PREFIX) has to be linked in first.
+  systemctl --user enable ssct.service 2>/dev/null ||
+    { systemctl --user link "$UNITDIR/ssct.service" && systemctl --user enable ssct.service; }
+  if systemctl --user is-active --quiet graphical-session.target; then
+    # restart, not start, so a reinstall runs the new binary
+    systemctl --user restart ssct.service
+    say "ssct.service is running and will start at every login"
+  else
+    warn "ssct.service is enabled but graphical-session.target isn't active, so it can't start yet."
+    warn "  It starts by itself in sessions that reach that target (GNOME, KDE, Hyprland via uwsm)."
+    warn "  Otherwise run 'systemctl --user disable ssct.service' and start ssct from your compositor"
+    warn "  (Hyprland: exec-once = ssct --background)."
+  fi
+}
 
+# ---------------------------------------------------------------- build + install
 say "Building and installing to $PREFIX"
 make install PREFIX="$PREFIX" UNITDIR="$UNITDIR"
 
-for c in gtk4-update-icon-cache gtk-update-icon-cache; do
-  have "$c" && { "$c" -qtf "$PREFIX/share/icons/hicolor" 2>/dev/null || true; break; }
-done
-if have update-desktop-database; then update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true; fi
-systemctl --user daemon-reload 2>/dev/null || true
+refresh_caches
+if [ "$service" -eq 1 ]; then
+  enable_service
+elif user_systemd; then
+  systemctl --user daemon-reload || true
+fi
 
 case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) warn "$PREFIX/bin is not in your PATH" ;; esac
 
 cat <<MSG
 
 Installed to $PREFIX.
-Start it:             ssct
-Autostart (Hyprland): add to hyprland.conf   exec-once = ssct --background
-Autostart (systemd):  systemctl --user enable --now ssct.service
-Uninstall:            make uninstall PREFIX="$PREFIX" UNITDIR="$UNITDIR"
+Open the window:  ssct
+Service status:   systemctl --user status ssct.service
+Logs:             journalctl --user -u ssct.service
+Uninstall:        ./install.sh --uninstall$( [ "$PREFIX" = "$HOME/.local" ] || printf ' (with PREFIX=%s)' "$PREFIX")
 MSG
