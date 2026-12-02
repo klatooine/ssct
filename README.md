@@ -26,13 +26,15 @@ Arctis Nova 7 with CachyOS + Hyprland; other headsets supported by
 ```bash
 git clone https://github.com/klatooine/ssct
 cd ssct
-./install.sh            # installs dependencies, builds, installs to ~/.local
+./install.sh            # installs dependencies, builds, installs to ~/.local, enables the service
 ```
 
 `install.sh` installs everything ssct needs with your package manager (pacman, apt, dnf or zypper; it
 asks before running sudo), checks the versions, builds a release binary and installs the binary, desktop
-entry, icon and systemd user unit. Options: `--yes` (don't ask), `--no-deps` (skip the package manager),
-`--deps-only`, and `PREFIX=/some/dir ./install.sh`.
+entry, icon and systemd user unit. It then enables `ssct.service`, so ssct starts in the tray every time
+you log in, and starts it right away (see [Autostart](#autostart)). Options: `--yes` (don't ask),
+`--no-deps` (skip the package manager), `--deps-only`, `--no-service` (install but don't enable the
+service), `--uninstall`, and `PREFIX=/some/dir ./install.sh`.
 
 What it installs, if you'd rather do it yourself:
 
@@ -58,7 +60,10 @@ session.
 
 Arch package (AUR-style): `cd packaging/arch && makepkg -si`.
 
-Uninstall: `make uninstall PREFIX=~/.local UNITDIR=~/.local/share/systemd/user`.
+Uninstall: `./install.sh --uninstall` stops and disables the service and removes ssct (add the same
+`PREFIX=` you installed with, if any). Your settings in `~/.config/ssct` are kept. Without the script:
+`systemctl --user disable --now ssct.service`, then
+`make uninstall PREFIX=~/.local UNITDIR=~/.local/share/systemd/user`.
 
 ## Run
 
@@ -69,11 +74,26 @@ ssct daemon             # headless: autoswitch + ChatMix only
 ssct status [--json]    # print battery / ChatMix and exit
 ```
 
-Autostart on Hyprland: `exec-once = ssct --background`
-Autostart with systemd: `systemctl --user enable --now ssct.service`
-(needs `graphical-session.target`, which `uwsm` provides; otherwise use `exec-once`.)
+Running `ssct` while the service is running opens the window of the running instance.
 
-Run only one of them. If you have other scripts that switch the default sink, disable them.
+### Autostart
+
+`install.sh` enables the systemd user unit `ssct.service`, which runs `ssct --background` (tray,
+autoswitch and ChatMix) as part of your graphical session and restarts it if it crashes.
+
+```bash
+systemctl --user status ssct.service     # is it running?
+journalctl --user -u ssct.service        # logs
+systemctl --user disable --now ssct.service
+```
+
+The unit starts with `graphical-session.target`. GNOME, KDE Plasma and Hyprland started through
+[uwsm](https://github.com/Vladimir-csp/uwsm) reach it; if `install.sh` warns that the target isn't
+active, your session doesn't, so disable the service and use your compositor's autostart instead, e.g.
+on Hyprland: `exec-once = ssct --background`.
+
+Use only one of the two, and remove an older `exec-once = ssct` line if you switch to the service. If you
+have other scripts that switch the default sink, disable them.
 
 ## How it works
 
