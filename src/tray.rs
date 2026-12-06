@@ -17,7 +17,10 @@ pub struct Tray {
 }
 
 pub fn spawn(cmd: Sender<Command>, ui: async_channel::Sender<UiMsg>) -> Option<Handle<Tray>> {
-    match (Tray { state: None, cmd, ui }).spawn() {
+    // When started at login (systemd user service, exec-once) ssct usually comes up before the
+    // panel (waybar, ...) has registered org.kde.StatusNotifierWatcher. Don't give up on the tray
+    // then: ksni keeps watching and registers the icon as soon as the watcher appears.
+    match (Tray { state: None, cmd, ui }).assume_sni_available(true).spawn() {
         Ok(h) => Some(h),
         Err(e) => {
             tracing::warn!("tray unavailable: {e}");
@@ -70,6 +73,15 @@ impl ksni::Tray for Tray {
 
     fn tool_tip(&self) -> ToolTip {
         ToolTip { title: self.summary(), description: String::new(), icon_name: String::new(), icon_pixmap: vec![] }
+    }
+
+    fn watcher_offline(&self, reason: ksni::OfflineReason) -> bool {
+        tracing::info!("no tray host yet ({reason:?}); the icon appears once the panel starts");
+        true
+    }
+
+    fn watcher_online(&self) {
+        tracing::info!("tray host is up, showing the tray icon");
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
