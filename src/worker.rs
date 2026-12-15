@@ -10,11 +10,14 @@ use std::{
 
 use crate::{
     audio,
-    config::Config,
+    config::{previous_sink, Config},
     headset::{self, Preset, QueryError},
 };
 
 const POLL: Duration = Duration::from_millis(400);
+/// After startup, keep trying to move the output off a headset that is not on for
+/// this many polls (~30 s), since sinks and the dongle can show up late at boot.
+const STARTUP_POLLS: u32 = 75;
 /// Dial positions this close to the centre (64) leave both groups at 100 %.
 const DEADZONE: i32 = 3;
 
@@ -68,7 +71,9 @@ fn run(rx: Receiver<Command>, publish: impl Fn(State)) {
     };
     let mut last_published: Option<State> = None;
     let mut was_online = false;
-    let mut prev_sink: Option<String> = None;
+    // Survives restarts: ssct may have switched to the headset before a reboot.
+    let mut prev_sink: Option<String> = previous_sink::load();
+    let mut startup_polls = STARTUP_POLLS;
     let mut applied = Applied::default();
     let mut volumes: HashMap<u32, u32> = HashMap::new();
     let mut last_mix: Option<u8> = None;
@@ -122,6 +127,21 @@ fn run(rx: Receiver<Command>, publish: impl Fn(State)) {
         }
         state.config = cfg.clone();
 
+        // The headset may have been switched off (or the machine shut down) while ssct
+        // was not running, and PipeWire remembers the headset as the default output.
+        // Right after startup, treat "not on" as a power-off until the output is fixed.
+        // Only once headsetcontrol sees the dongle, so a slow USB start at boot is not
+        // mistaken for a headset that is off.
+        if startup_polls > 0 && !state.tool_missing {
+            startup_polls -= 1;
+            let settled = state.online
+                || !cfg.restore_output
+                || (state.connected && restore_output(&cfg, &mut prev_sink, true));
+            if settled {
+                startup_polls = 0;
+            }
+        }
+
         // Power transitions.
         if state.online && !was_online {
             tracing::info!("headset powered on");
@@ -132,7 +152,7 @@ fn run(rx: Receiver<Command>, publish: impl Fn(State)) {
         } else if !state.online && was_online {
             tracing::info!("headset powered off");
             if cfg.restore_output {
-                restore_output(&cfg, &mut prev_sink);
+                restore_output(&cfg, &mut prev_sink, false);
             }
             reset_volumes(&mut volumes);
             last_mix = None;
@@ -165,20 +185,64 @@ fn switch_to_headset(cfg: &Config, prev: &mut Option<String>) {
     };
     let current = audio::default_sink();
     if current.as_deref() != Some(sink.as_str()) {
-        *prev = current;
+        if current.is_some() {
+            previous_sink::store(current.as_deref());
+            *prev = current;
+        }
         tracing::info!("default output -> {sink}");
         audio::set_default_sink(&sink);
     }
 }
 
-fn restore_output(cfg: &Config, prev: &mut Option<String>) {
-    let Some(target) = prev.take() else { return };
-    let headset_sink = audio::find_sink(&cfg.sink_match);
+/// Moves the default output off the headset. Returns `true` when there is nothing
+/// left to do (output moved, or the default is not the headset), `false` when it
+/// should be tried again later (sinks not there yet). With `fallback`, a missing
+/// remembered output is replaced by another sink, as happens at boot.
+fn restore_output(cfg: &Config, prev: &mut Option<String>, fallback: bool) -> bool {
+    let sinks = audio::sink_names();
+    let Some(headset_sink) = audio::find_sink(&cfg.sink_match) else { return !fallback };
+    let current = audio::default_sink();
     // Only restore if the user hasn't moved the default somewhere else meanwhile.
-    if audio::default_sink() == headset_sink && audio::sink_names().contains(&target) {
-        tracing::info!("default output -> {target}");
-        audio::set_default_sink(&target);
+    if current.as_deref() != Some(headset_sink.as_str()) {
+        if !fallback {
+            forget(prev);
+        }
+        return true;
     }
+    let Some(target) = restore_target(prev.as_deref(), &sinks, &cfg.sink_match, fallback) else { return false };
+    tracing::info!("default output -> {target}");
+    audio::set_default_sink(&target);
+    forget(prev);
+    true
+}
+
+fn forget(prev: &mut Option<String>) {
+    if prev.take().is_some() {
+        previous_sink::store(None);
+    }
+}
+
+/// Where to send the output when the headset goes away: the remembered output if
+/// it still exists, else (with `fallback`) the first sink that is not the headset,
+/// preferring analog/USB outputs over HDMI and S/PDIF.
+fn restore_target(prev: Option<&str>, sinks: &[String], headset_match: &str, fallback: bool) -> Option<String> {
+    let needle = headset_match.to_lowercase();
+    let not_headset = |s: &&String| !s.to_lowercase().contains(&needle);
+    if let Some(p) = prev {
+        if sinks.iter().filter(not_headset).any(|s| s == p) {
+            return Some(p.to_string());
+        }
+    }
+    if !fallback {
+        return None;
+    }
+    let digital = |s: &&String| ["hdmi", "iec958", "displayport"].iter().any(|d| s.to_lowercase().contains(d));
+    sinks
+        .iter()
+        .filter(not_headset)
+        .find(|s| !digital(s))
+        .or_else(|| sinks.iter().find(not_headset))
+        .cloned()
 }
 
 fn apply_settings(cfg: &Config, applied: &mut Applied) {
@@ -242,7 +306,38 @@ fn reset_volumes(volumes: &mut HashMap<u32, u32>) {
 
 #[cfg(test)]
 mod tests {
-    use super::mix_gains;
+    use super::{mix_gains, restore_target};
+
+    fn sinks() -> Vec<String> {
+        [
+            "alsa_output.usb-SteelSeries_Arctis_Nova_7-00.analog-stereo",
+            "alsa_output.pci-0000_02_00.1.hdmi-stereo",
+            "alsa_output.usb-ACTIONS_Pebble_V3-00.analog-stereo",
+        ]
+        .map(String::from)
+        .to_vec()
+    }
+
+    #[test]
+    fn restores_remembered_output() {
+        let s = sinks();
+        assert_eq!(restore_target(Some(&s[1]), &s, "SteelSeries", false).as_ref(), Some(&s[1]));
+    }
+
+    #[test]
+    fn falls_back_to_non_digital_output_at_boot() {
+        let s = sinks();
+        assert_eq!(restore_target(None, &s, "SteelSeries", true).as_ref(), Some(&s[2]));
+        assert_eq!(restore_target(Some("gone"), &s, "SteelSeries", true).as_ref(), Some(&s[2]));
+        assert_eq!(restore_target(None, &s, "SteelSeries", false), None);
+    }
+
+    #[test]
+    fn never_restores_to_the_headset() {
+        let s = sinks();
+        assert_eq!(restore_target(Some(&s[0]), &s, "steelseries", false), None);
+        assert_eq!(restore_target(None, &s[..1], "SteelSeries", true), None);
+    }
 
     #[test]
     fn centre_keeps_both_at_full() {

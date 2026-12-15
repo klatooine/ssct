@@ -76,3 +76,32 @@ impl Config {
         }
     }
 }
+
+/// The output that was the default before ssct switched to the headset, kept in
+/// `~/.local/state/ssct/previous-sink` so it survives a restart or reboot.
+pub mod previous_sink {
+    use std::path::PathBuf;
+
+    fn path() -> Option<PathBuf> {
+        dirs::state_dir().or_else(dirs::cache_dir).map(|d| d.join("ssct").join("previous-sink"))
+    }
+
+    pub fn load() -> Option<String> {
+        let text = std::fs::read_to_string(path()?).ok()?;
+        Some(text.trim().to_string()).filter(|s| !s.is_empty())
+    }
+
+    pub fn store(sink: Option<&str>) {
+        let Some(path) = path() else { return };
+        let result = match sink {
+            Some(name) => path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&path, name)),
+            None => match std::fs::remove_file(&path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                r => r,
+            },
+        };
+        if let Err(e) = result {
+            tracing::warn!("could not update {}: {e}", path.display());
+        }
+    }
+}
